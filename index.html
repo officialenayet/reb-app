@@ -1,0 +1,1536 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>RAFIQ_VILA_3 — Prepaid Electricity Portal</title>
+  <meta name="theme-color" content="#0B1220" />
+  <meta name="description" content="Prepaid Electricity Meter Portal for RAFIQ_VILA_3" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            canvas: '#F4F6F8',
+            surface: '#FFFFFF',
+            ink: '#0B1220',
+            muted: '#64748B',
+            line: '#E6EAF0',
+            tealbrand: '#0D9488',
+            tealdark: '#0F766E',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F4F6F8;
+      color: #0B1220;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #E6EAF0;
+      border-radius: 20px;
+      box-shadow: 0 1px 2px rgba(11, 18, 32, 0.03), 0 8px 24px -12px rgba(11, 18, 32, 0.06);
+      transition: transform 240ms var(--ease-out), box-shadow 240ms var(--ease-out), border-color 240ms var(--ease-out);
+    }
+    .card-hover:hover {
+      border-color: #D1D9E4;
+      box-shadow: 0 2px 6px rgba(11, 18, 32, 0.04), 0 14px 32px -14px rgba(11, 18, 32, 0.1);
+    }
+    .pressable {
+      transition: transform 140ms var(--ease-out), background-color 180ms var(--ease-out), opacity 180ms var(--ease-out);
+    }
+    .pressable:active { transform: scale(0.975); }
+    .fade-up {
+      animation: fadeUp 380ms var(--ease-out) both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .bill-details {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 280ms var(--ease-out);
+    }
+    .bill-details.open { grid-template-rows: 1fr; }
+    .bill-details > div { overflow: hidden; }
+    .nav-blur {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .hero-balance {
+      background: linear-gradient(145deg, #0D1726 0%, #132238 62%, #0F2E36 100%);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 44px -20px rgba(11, 18, 32, 0.45);
+    }
+    .hero-glow {
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      border-radius: 9999px;
+      filter: blur(60px);
+      pointer-events: none;
+      opacity: 0.35;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%) translateY(14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 240ms var(--ease-out);
+      z-index: 60;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .seg-btn {
+      transition: all 200ms var(--ease-out);
+    }
+    .seg-btn.active {
+      background: #FFFFFF;
+      color: #0B1220;
+      box-shadow: 0 1px 3px rgba(11, 18, 32, 0.08), 0 4px 12px -4px rgba(11, 18, 32, 0.08);
+    }
+    @media (min-width: 768px) {
+      .toast { bottom: 28px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast bg-[#0B1220] text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap">
+    <span id="toastIcon" class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
+    <span id="toastText">Copied</span>
+  </div>
+
+  <!-- ==================== LOGIN VIEW ==================== -->
+  <div id="loginView" class="min-h-screen flex flex-col justify-center items-center px-5 py-10">
+    <div class="w-full max-w-[400px] fade-up">
+      <!-- Brand Header (3-tap quick access menu) -->
+      <div class="relative mb-8">
+        <div id="loginBrandTrigger" class="flex items-center gap-3 select-none cursor-pointer">
+          <div class="w-11 h-11 rounded-2xl bg-[#0B1220] flex items-center justify-center shadow-sm">
+            <i data-lucide="zap" class="w-5 h-5 text-teal-400"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-ink leading-none">RAFIQ_VILA_3</h1>
+            <p class="text-xs font-medium text-muted mt-1">Prepaid Electricity Portal</p>
+          </div>
+        </div>
+        <div id="quickAccessMenu" class="hidden absolute left-0 top-14 z-50 w-64 rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden py-1.5">
+          <button type="button" data-quick-cid="1001106931398" class="quick-login-item w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between transition">
+            <span class="text-sm font-semibold text-slate-900">Motor</span>
+            <span class="text-[11px] font-mono text-slate-400">Room 8</span>
+          </button>
+          <button type="button" data-quick-cid="1001106931715" class="quick-login-item w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between transition border-t border-slate-100">
+            <span class="text-sm font-semibold text-slate-900">Our Full Unit</span>
+            <span class="text-[11px] font-mono text-slate-400">Room 9</span>
+          </button>
+          <button type="button" data-quick-cid="1001106931396" class="quick-login-item w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between transition border-t border-slate-100">
+            <span class="text-sm font-semibold text-slate-900">Freezes</span>
+            <span class="text-[11px] font-mono text-slate-400">Room 10</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Login Card -->
+      <div class="card p-6 sm:p-7">
+        <h2 class="text-xl font-bold tracking-tight text-ink">Sign in to your meter</h2>
+        <p class="text-sm text-muted mt-1.5 leading-relaxed">
+          Enter your REB Customer ID to view live balance, bills, and daily energy usage.
+        </p>
+
+        <form id="loginForm" class="mt-6 space-y-4">
+          <div>
+            <label for="customerIdInput" class="block text-xs font-semibold uppercase tracking-wider text-muted mb-2">
+              Customer ID
+            </label>
+            <div class="relative">
+              <i data-lucide="hash" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input
+                id="customerIdInput"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="e.g. 1001106932552"
+                class="w-full h-12 pl-10 pr-4 rounded-xl bg-slate-50 border border-line text-ink font-semibold tabular text-[15px] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-tealbrand focus:ring-4 focus:ring-teal-500/10 transition"
+              />
+            </div>
+          </div>
+
+          <div id="loginError" class="hidden text-xs font-medium text-red-700 bg-red-50 border border-red-200/80 rounded-xl px-3.5 py-2.5"></div>
+
+          <button
+            id="loginBtn"
+            type="submit"
+            class="pressable w-full h-12 rounded-xl bg-[#0B1220] hover:bg-[#172338] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm"
+          >
+            <span>Continue</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+
+
+
+      </div>
+
+      <p class="text-center text-xs text-slate-400 mt-6">
+        Only your assigned meter information is shown · v<span id="appVersionLogin">1.0.0</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== APP SHELL ==================== -->
+  <div id="appView" class="hidden min-h-screen pb-24 md:pb-12">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 nav-blur border-b border-line/80">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[#0B1220] flex items-center justify-center shrink-0">
+            <i data-lucide="zap" class="w-4 h-4 text-teal-400"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-ink leading-none truncate">RAFIQ_VILA_3</p>
+            <p id="headerSubtitle" class="text-[11px] font-medium text-muted mt-1 truncate">Room 2 · 1001106932552</p>
+          </div>
+        </div>
+
+        <!-- Desktop Tabs -->
+        <nav class="hidden md:flex items-center bg-slate-100/90 p-1 rounded-xl border border-line/70">
+          <button type="button" data-tab="overview" class="tab-btn seg-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-muted">Overview</button>
+          <button type="button" data-tab="usage" class="tab-btn seg-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-muted">Usage</button>
+          <button type="button" data-tab="bills" class="tab-btn seg-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-muted">Bills</button>
+          <button type="button" data-tab="settings" class="tab-btn seg-btn px-4 py-1.5 rounded-lg text-xs font-semibold text-muted">Meter</button>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="dataSourcePill" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-line">
+            <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+            Live
+          </span>
+          <button
+            id="refreshBtn"
+            type="button"
+            title="Refresh data"
+            class="pressable w-9 h-9 rounded-xl bg-white border border-line hover:bg-slate-50 flex items-center justify-center text-slate-600"
+          >
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+      <!-- Developer Update / Announcement Banner -->
+      <div id="updateBanner" class="hidden mb-4 p-3.5 rounded-2xl bg-teal-50 border border-teal-200/80 flex items-center justify-between gap-3 fade-up">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i data-lucide="sparkles" class="w-4 h-4 text-teal-700 shrink-0"></i>
+          <p id="updateBannerText" class="text-xs font-semibold text-teal-900 truncate">New update available.</p>
+        </div>
+        <button
+          id="reloadUpdateBtn"
+          type="button"
+          class="pressable px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold shrink-0"
+        >
+          Update
+        </button>
+      </div>
+
+      <!-- ===== TAB: OVERVIEW ===== -->
+      <section id="tab-overview" class="tab-panel space-y-5 fade-up">
+        <!-- Hero Balance Card -->
+        <div class="hero-balance relative overflow-hidden rounded-[24px] p-6 sm:p-8">
+          <div id="heroGlowA" class="hero-glow -top-16 -right-12 bg-teal-500"></div>
+          <div id="heroGlowB" class="hero-glow -bottom-20 -left-12 bg-sky-500"></div>
+
+          <div class="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+            <div>
+              <div class="flex items-center flex-wrap gap-2 mb-4">
+                <span id="heroRoomBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/10 text-white border border-white/15">
+                  Room 2
+                </span>
+                <span id="heroStatusBadge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/30">
+                  <span id="heroStatusDot" class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
+                  <span id="heroStatusText">Connected</span>
+                </span>
+              </div>
+
+              <p class="text-xs font-medium uppercase tracking-widest text-slate-300">Remaining Balance</p>
+              <div class="flex items-baseline gap-2 mt-1.5">
+                <span class="text-2xl sm:text-3xl font-semibold text-slate-300">৳</span>
+                <span id="heroBalanceValue" class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular text-white">-145.71</span>
+              </div>
+              <p id="heroUpdatedMobile" class="sm:hidden text-[11px] text-slate-300/90 mt-2 flex items-center gap-1.5">
+                <i data-lucide="clock" class="w-3 h-3 text-teal-300"></i>
+                <span>Last portal update: —</span>
+              </p>
+              <p id="heroBalanceNote" class="text-xs text-red-200/95 mt-2.5 flex items-center gap-1.5">
+                <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                <span>Negative balance — recharge recommended to avoid disconnection.</span>
+              </p>
+            </div>
+
+            <div class="flex sm:flex-col sm:items-end justify-between gap-3 pt-4 sm:pt-0 border-t sm:border-t-0 border-white/10">
+              <div class="text-left sm:text-right">
+                <p class="text-[11px] uppercase tracking-wider text-slate-400">Meter Holder</p>
+                <p id="heroName" class="text-sm font-semibold text-white mt-0.5">NUR MOHAMMAD</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[11px] uppercase tracking-wider text-slate-400">Serial No.</p>
+                <p id="heroSerial" class="text-sm font-semibold text-slate-200 tabular mt-0.5">40510756459</p>
+              </div>
+              <div class="text-right hidden sm:block">
+                <p class="text-[11px] uppercase tracking-wider text-slate-400">Last Portal Update</p>
+                <p id="heroUpdatedDesktop" class="text-xs font-medium text-teal-200/90 tabular mt-0.5">—</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Grid -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="card card-hover p-4 sm:p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium text-muted">Last 7 Days</p>
+              <i data-lucide="activity" class="w-4 h-4 text-teal-600"></i>
+            </div>
+            <p id="kpi7Amt" class="text-2xl font-bold tabular text-ink mt-2">৳2.96</p>
+            <p id="kpi7Qty" class="text-xs text-muted tabular mt-1">0.64 kWh</p>
+          </div>
+
+          <div class="card card-hover p-4 sm:p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium text-muted">Last 30 Days</p>
+              <i data-lucide="calendar" class="w-4 h-4 text-slate-500"></i>
+            </div>
+            <p id="kpi30Amt" class="text-2xl font-bold tabular text-ink mt-2">৳21.71</p>
+            <p id="kpi30Qty" class="text-xs text-muted tabular mt-1">4.69 kWh · 3 days</p>
+          </div>
+
+          <div class="card card-hover p-4 sm:p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium text-muted">Daily Average</p>
+              <i data-lucide="trending-up" class="w-4 h-4 text-sky-600"></i>
+            </div>
+            <p id="kpiAvgAmt" class="text-2xl font-bold tabular text-ink mt-2">৳7.24</p>
+            <p id="kpiAvgQty" class="text-xs text-muted tabular mt-1">1.56 kWh / day</p>
+          </div>
+
+          <div class="card card-hover p-4 sm:p-5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium text-muted">Est. Days Left</p>
+              <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
+            </div>
+            <p id="kpiDaysLeft" class="text-2xl font-bold tabular text-ink mt-2">0</p>
+            <p id="kpi30Est" class="text-xs text-muted tabular mt-1">REB est. ৳291/mo</p>
+          </div>
+        </div>
+
+        <!-- Overview Chart + Recent Activity -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div class="card p-5 sm:p-6 lg:col-span-2">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-base font-bold text-ink">Usage Trend</h3>
+                <p id="overviewChartSub" class="text-xs text-muted mt-0.5">Daily electricity consumption</p>
+              </div>
+              <div class="flex items-center bg-slate-100 p-1 rounded-xl">
+                <button type="button" data-range="7" class="overview-range-btn seg-btn px-3 py-1 rounded-lg text-xs font-semibold text-muted">7D</button>
+                <button type="button" data-range="30" class="overview-range-btn seg-btn active px-3 py-1 rounded-lg text-xs font-semibold text-muted">30D</button>
+              </div>
+            </div>
+            <div class="relative h-64">
+              <canvas id="overviewChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card p-5 sm:p-6 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-ink">Recent Bills</h3>
+              <button type="button" id="goToBillsBtn" class="text-xs font-semibold text-tealdark hover:text-teal-800 transition">
+                View all
+              </button>
+            </div>
+            <div id="recentActivityList" class="space-y-2.5 flex-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TAB: USAGE ===== -->
+      <section id="tab-usage" class="tab-panel hidden space-y-5 fade-up">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold tracking-tight text-ink">Energy Usage</h2>
+            <p class="text-sm text-muted mt-0.5">Date-wise consumption and cost analytics</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex items-center bg-slate-200/70 p-1 rounded-xl">
+              <button type="button" data-urange="7" class="usage-range-btn seg-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-muted">7 Days</button>
+              <button type="button" data-urange="30" class="usage-range-btn seg-btn active px-3 py-1.5 rounded-lg text-xs font-semibold text-muted">30 Days</button>
+            </div>
+            <div class="flex items-center bg-slate-200/70 p-1 rounded-xl">
+              <button type="button" data-umetric="qty" class="usage-metric-btn seg-btn active px-3 py-1.5 rounded-lg text-xs font-semibold text-muted">kWh</button>
+              <button type="button" data-umetric="amt" class="usage-metric-btn seg-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-muted">BDT</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 sm:gap-4">
+          <div class="card p-4">
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-muted">Total</p>
+            <p id="usageStatTotal" class="text-lg sm:text-2xl font-bold tabular text-ink mt-1">4.69 kWh</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-muted">Daily Avg</p>
+            <p id="usageStatAvg" class="text-lg sm:text-2xl font-bold tabular text-ink mt-1">1.56 kWh</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-muted">Peak Day</p>
+            <p id="usageStatPeak" class="text-lg sm:text-2xl font-bold tabular text-ink mt-1">4.05 kWh</p>
+          </div>
+        </div>
+
+        <div class="card p-5 sm:p-6">
+          <div class="relative h-72">
+            <canvas id="usageDetailChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-ink">Date-wise Breakdown</h3>
+              <span id="usageRowCount" class="text-xs font-medium text-muted">3 days</span>
+            </div>
+            <button
+              id="downloadUsageCsvBtn"
+              type="button"
+              class="pressable inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-ink text-xs font-semibold"
+            >
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>CSV</span>
+            </button>
+          </div>
+          <div id="usageList" class="divide-y divide-line"></div>
+        </div>
+      </section>
+
+      <!-- ===== TAB: BILLS & RECHARGES ===== -->
+      <section id="tab-bills" class="tab-panel hidden space-y-5 fade-up">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold tracking-tight text-ink">Bills &amp; Recharges</h2>
+            <p class="text-sm text-muted mt-0.5">Tap any bill to inspect itemized charges</p>
+          </div>
+          <div class="flex items-center flex-wrap gap-2 self-start">
+            <div class="flex items-center bg-slate-200/70 p-1 rounded-xl">
+              <button type="button" data-bfilter="all" class="bill-filter-btn seg-btn active px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted">All</button>
+              <button type="button" data-bfilter="recharges" class="bill-filter-btn seg-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted">Recharges</button>
+              <button type="button" data-bfilter="bills" class="bill-filter-btn seg-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted">Bills</button>
+            </div>
+            <button
+              id="downloadBillsCsvBtn"
+              type="button"
+              class="pressable inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-line hover:bg-slate-50 text-ink text-xs font-semibold"
+            >
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="billsList" class="space-y-3"></div>
+      </section>
+
+      <!-- ===== TAB: METER & SETTINGS ===== -->
+      <section id="tab-settings" class="tab-panel hidden space-y-5 fade-up">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight text-ink">Meter Details</h2>
+          <p class="text-sm text-muted mt-0.5">Account identity and live server connection</p>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="px-5 py-4 border-b border-line">
+            <h3 class="text-sm font-bold text-ink">Connection Profile</h3>
+          </div>
+          <div id="meterSpecsList" class="divide-y divide-line"></div>
+        </div>
+
+        <!-- Certificates & Downloads Card -->
+        <div class="card p-5 sm:p-6 space-y-5">
+          <div>
+            <h3 class="text-sm font-bold text-ink">Certificates &amp; Statements</h3>
+            <p class="text-xs text-muted mt-1 leading-relaxed">
+              Download official PDF documents directly from the REB portal.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              id="dlBalanceCertBtn"
+              type="button"
+              class="pressable p-4 rounded-2xl border border-line bg-slate-50/70 hover:bg-slate-100/80 text-left flex items-center justify-between gap-3"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+                  <i data-lucide="badge-check" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-ink truncate">Balance Certificate</p>
+                  <p class="text-[11px] text-muted mt-0.5">Current balance &amp; status</p>
+                </div>
+              </div>
+              <i data-lucide="download" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            </button>
+
+            <button
+              id="dlAddressCertBtn"
+              type="button"
+              class="pressable p-4 rounded-2xl border border-line bg-slate-50/70 hover:bg-slate-100/80 text-left flex items-center justify-between gap-3"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">
+                  <i data-lucide="map-pin" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-ink truncate">Address Proof Cert.</p>
+                  <p class="text-[11px] text-muted mt-0.5">Holder &amp; meter location</p>
+                </div>
+              </div>
+              <i data-lucide="download" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            </button>
+          </div>
+
+          <!-- Statement of Account with Date Range -->
+          <div class="pt-4 border-t border-line space-y-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-ink"></i>
+              <p class="text-sm font-semibold text-ink">Statement of Account</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="stmtFromDate" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">From Date</label>
+                <input
+                  id="stmtFromDate"
+                  type="date"
+                  class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-line text-xs font-medium text-ink focus:outline-none focus:bg-white focus:border-tealbrand"
+                />
+              </div>
+              <div>
+                <label for="stmtToDate" class="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-1.5">To Date</label>
+                <input
+                  id="stmtToDate"
+                  type="date"
+                  class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-line text-xs font-medium text-ink focus:outline-none focus:bg-white focus:border-tealbrand"
+                />
+              </div>
+            </div>
+            <button
+              id="dlStatementBtn"
+              type="button"
+              class="pressable w-full h-11 rounded-xl bg-[#0B1220] hover:bg-[#172338] text-white text-xs font-semibold flex items-center justify-center gap-2"
+            >
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Download Statement of Account</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sign Out -->
+        <div class="flex items-center justify-between pt-2">
+          <p id="lastFetchedMeta" class="text-xs text-muted tabular">Last fetched: —</p>
+          <button
+            id="logoutBtn"
+            type="button"
+            class="pressable px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold flex items-center gap-2"
+          >
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Sign out</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 nav-blur border-t border-line/90 px-2 pb-[env(safe-area-inset-bottom)]">
+      <div class="grid grid-cols-4 h-16">
+        <button type="button" data-tab="overview" class="tab-btn mobile-nav flex flex-col items-center justify-center gap-1 text-muted">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Overview</span>
+        </button>
+        <button type="button" data-tab="usage" class="tab-btn mobile-nav flex flex-col items-center justify-center gap-1 text-muted">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Usage</span>
+        </button>
+        <button type="button" data-tab="bills" class="tab-btn mobile-nav flex flex-col items-center justify-center gap-1 text-muted">
+          <i data-lucide="receipt" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Bills</span>
+        </button>
+        <button type="button" data-tab="settings" class="tab-btn mobile-nav flex flex-col items-center justify-center gap-1 text-muted">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Meter</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    // ==================== APP VERSION ====================
+    const APP_VERSION = "1.0.0";
+
+    // ==================== PERSISTENT SESSION HELPERS ====================
+    const SESSION_KEY = "rafiq_vila_3_customer_id";
+    function getSavedCustomerId() {
+      try { return localStorage.getItem(SESSION_KEY) || ""; } catch (e) { return ""; }
+    }
+    function saveCustomerId(cid) {
+      try { localStorage.setItem(SESSION_KEY, cid); } catch (e) {}
+    }
+    function clearSavedCustomerId() {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    }
+
+    // ==================== HIDDEN BACKEND ENDPOINT ====================
+    const API_BASE_URL = "https://reb-bot.onrender.com";
+
+    // ==================== STATE ====================
+    const state = {
+      meterData: null,
+      isLive: false,
+      activeTab: "overview",
+      overviewRange: 30,
+      usageRange: 30,
+      usageMetric: "qty",
+      billFilter: "all",
+      expandedBillId: null
+    };
+
+    let overviewChartInstance = null;
+    let usageDetailChartInstance = null;
+    let toastTimer = null;
+
+    // ==================== DOWNLOAD & CERTIFICATE HELPERS ====================
+    function triggerDownload(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 150);
+    }
+
+    function csvEscape(v) {
+      const str = String(v ?? "");
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+
+    function downloadUsageCSV() {
+      const d = state.meterData;
+      if (!d) return;
+      const rows = state.usageRange === 7 ? (d.usageLast7Days || []) : (d.usageLast30Days || []);
+      if (!rows.length) { showToast("No usage rows to export", true); return; }
+      const header = ["Date", "Label", `Energy (${d.unit || "kWh"})`, "Amount (BDT)"].map(csvEscape).join(",");
+      const body = rows.map(r => [r.date, r.label, r.quantity, r.amount].map(csvEscape).join(",")).join("\n");
+      triggerDownload(`usage_room_${d.room || d.customerNumber}_${state.usageRange}d.csv`, header + "\n" + body, "text/csv;charset=utf-8;");
+      showToast("Usage CSV downloaded");
+    }
+
+    function downloadBillsCSV() {
+      const d = state.meterData;
+      if (!d) return;
+      const recharges = (d.recharges || []).map(x => ({ ...x, _kind: "Recharge" }));
+      const bills = (d.prepaidBills || []).map(x => ({ ...x, _kind: "Prepaid Bill" }));
+      let items = [];
+      if (state.billFilter === "recharges") items = recharges;
+      else if (state.billFilter === "bills") items = bills;
+      else items = [...recharges, ...bills].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      if (!items.length) { showToast("No records to export", true); return; }
+
+      const header = ["Date", "Type", "Description", "Amount (BDT)", "kWh", "Energy Charge", "Demand Charge", "Meter Rent", "Installment", "Txn ID"].map(csvEscape).join(",");
+      const body = items.map(item => {
+        const c = {};
+        if (item.custom2 && typeof item.custom2 === "object") {
+          Object.values(item.custom2).forEach(f => { if (f && f.name) c[f.name] = f.value || ""; });
+        }
+        return [
+          item.date || "",
+          item._kind,
+          item.descr || item.label || "",
+          item.amount || "",
+          item.kWh || "",
+          c.ENERGY_CHARGE || "",
+          c.DEMAND_CHARGE || "",
+          c.METERRENT || "",
+          c.INSTALLAMT || "",
+          item.txnId || ""
+        ].map(csvEscape).join(",");
+      }).join("\n");
+      triggerDownload(`bills_room_${d.room || d.customerNumber}.csv`, header + "\n" + body, "text/csv;charset=utf-8;");
+      showToast("Bills & recharges CSV downloaded");
+    }
+
+    function wrapCertificateHTML(title, bodyHTML) {
+      const today = new Date().toISOString().slice(0, 10);
+      return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+<style>
+body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#f4f6f8;color:#0b1220;margin:0;padding:32px}
+.sheet{max-width:760px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:40px}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0b1220;padding-bottom:18px;margin-bottom:24px}
+h1{font-size:22px;margin:0 0 4px} .sub{font-size:12px;color:#64748b}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:4px}
+.val{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}
+th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}
+th{background:#f8fafc;font-size:11px;text-transform:uppercase;color:#64748b}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.foot{margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:11px;color:#64748b}
+.noprint{text-align:center;margin-bottom:16px}
+.btn{background:#0b1220;color:#fff;border:none;padding:10px 20px;border-radius:10px;font-weight:600;cursor:pointer}
+@media print{body{background:#fff;padding:0}.sheet{border:none;border-radius:0;padding:0}.noprint{display:none}}
+</style></head><body>
+<div class="noprint"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div>
+<div class="sheet">
+<div class="hdr"><div><h1>${title}</h1><div class="sub">Bangladesh Rural Electrification Board (BREB) · Prepaid Meter Portal</div></div><div class="sub">Issued: ${today}</div></div>
+${bodyHTML}
+<div class="foot"><span>Generated via RAFIQ_VILA_3</span><span>System-generated summary from REB meter data</span></div>
+</div></body></html>`;
+    }
+
+    function isAndroidWebView() {
+      return Boolean(window.AndroidDownloader) || /;\s*wv\)|Version\/\d+\.\d+.*Chrome\//i.test(navigator.userAgent || "");
+    }
+
+    async function fetchOfficialPdf(url, filename, label) {
+      showToast(`Fetching official ${label}...`);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `Server returned ${res.status}`);
+        }
+        if (window.AndroidDownloader && typeof window.AndroidDownloader.downloadBase64 === "function") {
+          const blob = await res.blob();
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const b64 = String(reader.result || "").split(",")[1] || "";
+            window.AndroidDownloader.downloadBase64(b64, filename, "application/pdf");
+            showToast(`${label} saved to Downloads`);
+          };
+          reader.readAsDataURL(blob);
+          return;
+        }
+        if (isAndroidWebView()) {
+          // Real HTTPS URL triggers Android DownloadManager directly into Downloads/
+          window.location.href = url;
+          showToast(`Downloading ${label} to Downloads...`);
+          return;
+        }
+        const blob = await res.blob();
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(dlUrl);
+        }, 400);
+        showToast(`${label} downloaded`);
+      } catch (e) {
+        showToast(e.message || `Failed to fetch ${label}`, true);
+      }
+    }
+
+    function downloadBalanceCertificate() {
+      const d = state.meterData;
+      if (!d) return;
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/document/balance/${cid}`,
+        `${d.customerNumber}_Balance_Certificate.pdf`,
+        "Balance Certificate"
+      );
+    }
+
+    function downloadAddressProofCertificate() {
+      const d = state.meterData;
+      if (!d) return;
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/document/address/${cid}`,
+        `${d.customerNumber}_Address_Proof.pdf`,
+        "Address Proof"
+      );
+    }
+
+    function downloadStatementOfAccount() {
+      const d = state.meterData;
+      if (!d) return;
+      const from = document.getElementById("stmtFromDate").value;
+      const to = document.getElementById("stmtToDate").value;
+      if (!from || !to) {
+        showToast("Please select From and To dates", true);
+        return;
+      }
+      if (to < from) {
+        showToast("To Date must be after From Date", true);
+        return;
+      }
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/document/statement/${cid}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+        `${d.customerNumber}_Statement_${from}_${to}.pdf`,
+        "Statement of Account"
+      );
+    }
+
+    // ==================== UTILITIES ====================
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      const dot = document.getElementById("toastIcon");
+      document.getElementById("toastText").textContent = msg;
+      dot.className = "w-1.5 h-1.5 rounded-full " + (isError ? "bg-red-400" : "bg-teal-400");
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`${label} copied`)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast(`${label} copied`); } catch (e) { showToast("Copy failed", true); }
+      document.body.removeChild(ta);
+    }
+
+    function fmtNum(n, decimals = 2) {
+      const val = Number(n);
+      if (!isFinite(val)) return "0.00";
+      return val.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function formatUpdated(raw) {
+      if (!raw) return "—";
+      const s = String(raw).trim();
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[-T ](\d{2})[.:](\d{2})(?:[.:](\d{2}))?/);
+      if (m) {
+        const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        const y = m[1];
+        const mo = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+        const d = parseInt(m[3], 10);
+        let hr = parseInt(m[4], 10);
+        const min = m[5];
+        const ampm = hr >= 12 ? "PM" : "AM";
+        hr = hr % 12 || 12;
+        return `${d} ${mo} ${y}, ${hr}:${min} ${ampm}`;
+      }
+      return s;
+    }
+
+    const CHARGE_LABELS = {
+      ENERGY_CHARGE: "Energy Charge",
+      DEMAND_CHARGE: "Demand Charge",
+      ADDITIONAL_LOAD_CHARGE: "Additional Load",
+      METERRENT: "Meter Rent",
+      INSTALLAMT: "Installment"
+    };
+
+    // ==================== FETCHING ====================
+    async function fetchMeterFromServer(customerId) {
+      const res = await fetch(`${API_BASE_URL}/api/meter/${encodeURIComponent(customerId)}`, {
+        method: "GET",
+        headers: { Accept: "application/json" }
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || json.message || `Server returned ${res.status}`);
+      }
+      if (!json.found) {
+        throw new Error(json.message || "Meter not found for this Customer ID.");
+      }
+      return json;
+    }
+
+    function updateServerBadges() {
+      const topPill = document.getElementById("dataSourcePill");
+      if (topPill) {
+        topPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>Live`;
+      }
+    }
+
+    async function checkForAppUpdate() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/app-info`, { cache: "no-store" });
+        if (!res.ok) return;
+        const info = await res.json();
+        const banner = document.getElementById("updateBanner");
+        const txt = document.getElementById("updateBannerText");
+        if (!banner || !txt) return;
+        const hasNewVersion = info.version && info.version !== APP_VERSION;
+        if (hasNewVersion || info.announcement) {
+          txt.textContent = info.announcement || `New version v${info.version} is available — tap Update to refresh.`;
+          banner.classList.remove("hidden");
+        }
+      } catch (e) {
+        // Silent fail if endpoint is not yet enabled
+      }
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-panel").forEach(p => {
+        const show = p.id === `tab-${tabName}`;
+        p.classList.toggle("hidden", !show);
+      });
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        if (btn.classList.contains("mobile-nav")) {
+          btn.classList.toggle("text-tealdark", active);
+          btn.classList.toggle("text-muted", !active);
+        } else {
+          btn.classList.toggle("active", active);
+          btn.classList.toggle("text-muted", !active);
+        }
+      });
+
+      if (tabName === "overview") renderOverviewChart();
+      if (tabName === "usage") renderUsageView();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openDashboard(data, isLive) {
+      state.meterData = data;
+      state.isLive = isLive;
+      state.expandedBillId = null;
+
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+
+      renderAll();
+      switchTab("overview");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function signOut() {
+      state.meterData = null;
+      clearSavedCustomerId();
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("loginError").classList.add("hidden");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== RENDERERS ====================
+    function renderAll() {
+      if (!state.meterData) return;
+      updateServerBadges();
+      renderHeaderAndHero();
+      renderRecentActivity();
+      renderUsageView();
+      renderBillsView();
+      renderSettingsView();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderHeaderAndHero() {
+      const d = state.meterData;
+      const s = d.summary || {};
+      const roomLabel = d.room ? `Room ${d.room}` : "Meter";
+      const bal = Number(d.balance) || 0;
+      const isNegative = bal < 0;
+      const isConnected = String(d.status).toLowerCase().includes("connected") && !String(d.status).toLowerCase().includes("disconnected");
+
+      document.getElementById("headerSubtitle").textContent = `${roomLabel} · ${d.customerNumber}`;
+      document.getElementById("heroRoomBadge").textContent = roomLabel;
+      document.getElementById("heroStatusText").textContent = d.status || "Unknown";
+      document.getElementById("heroStatusBadge").className = isConnected
+        ? "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/30"
+        : "inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-red-500/20 text-red-200 border border-red-400/30";
+      document.getElementById("heroStatusDot").className = isConnected
+        ? "w-1.5 h-1.5 rounded-full bg-teal-400"
+        : "w-1.5 h-1.5 rounded-full bg-red-400";
+
+      document.getElementById("heroBalanceValue").textContent = fmtNum(bal, 2);
+      document.getElementById("heroGlowA").className = "hero-glow -top-16 -right-12 " + (isNegative ? "bg-red-500" : "bg-teal-500");
+      const noteEl = document.getElementById("heroBalanceNote");
+      if (isNegative) {
+        noteEl.className = "text-xs text-red-200/95 mt-2.5 flex items-center gap-1.5";
+        noteEl.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Negative balance — recharge recommended to avoid disconnection.</span>`;
+      } else {
+        noteEl.className = "text-xs text-teal-200/95 mt-2.5 flex items-center gap-1.5";
+        noteEl.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i><span>Balance is healthy${d.daysRemaining && d.daysRemaining !== "0" ? ` · ~${d.daysRemaining} days remaining` : ""}.</span>`;
+      }
+
+      document.getElementById("heroName").textContent = d.customerName || "—";
+      document.getElementById("heroSerial").textContent = d.meterSerial || "—";
+      const updated12h = formatUpdated(d.updated);
+      const hud = document.getElementById("heroUpdatedDesktop");
+      if (hud) hud.textContent = updated12h;
+      const hum = document.getElementById("heroUpdatedMobile");
+      if (hum) hum.innerHTML = `<i data-lucide="clock" class="w-3 h-3 text-teal-300 shrink-0"></i><span>Last portal update: ${escapeHtml(updated12h)}</span>`;
+
+      document.getElementById("kpi7Amt").textContent = `৳${fmtNum(s.last7TotalAmt)}`;
+      document.getElementById("kpi7Qty").textContent = `${fmtNum(s.last7TotalQty)} ${d.unit || "kWh"}`;
+      document.getElementById("kpi30Amt").textContent = `৳${fmtNum(s.last30TotalAmt)}`;
+      document.getElementById("kpi30Qty").textContent = `${fmtNum(s.last30TotalQty)} ${d.unit || "kWh"} · ${s.last30DaysCount || 0} days`;
+      document.getElementById("kpiAvgAmt").textContent = `৳${fmtNum(s.avgDailyAmt)}`;
+      document.getElementById("kpiAvgQty").textContent = `${fmtNum(s.avgDailyQty)} ${d.unit || "kWh"} / day`;
+      document.getElementById("kpiDaysLeft").textContent = d.daysRemaining || "0";
+      document.getElementById("kpi30Est").textContent = d.thirtyDayAvg && d.thirtyDayAvg !== "-"
+        ? `REB est. ৳${d.thirtyDayAvg}/mo`
+        : "No monthly estimate";
+
+      renderOverviewChart();
+    }
+
+    function renderOverviewChart() {
+      const d = state.meterData;
+      if (!d) return;
+      const rows = state.overviewRange === 7 ? (d.usageLast7Days || []) : (d.usageLast30Days || []);
+      const ctx = document.getElementById("overviewChart");
+      if (!ctx) return;
+
+      document.getElementById("overviewChartSub").textContent = `Last ${state.overviewRange} days · ${rows.length} recorded day${rows.length === 1 ? "" : "s"}`;
+
+      if (overviewChartInstance) overviewChartInstance.destroy();
+
+      const canvasCtx = ctx.getContext("2d");
+      const grad = canvasCtx.createLinearGradient(0, 0, 0, 240);
+      grad.addColorStop(0, "rgba(13, 148, 136, 0.28)");
+      grad.addColorStop(1, "rgba(13, 148, 136, 0.0)");
+
+      overviewChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: rows.map(r => r.label),
+          datasets: [{
+            label: `Usage (${d.unit || "kWh"})`,
+            data: rows.map(r => Number(r.quantity) || 0),
+            borderColor: "#0D9488",
+            backgroundColor: grad,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.35,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: "#FFFFFF",
+            pointBorderColor: "#0D9488",
+            pointBorderWidth: 2.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#0B1220",
+              titleFont: { family: "Inter", size: 12, weight: "600" },
+              bodyFont: { family: "Inter", size: 12 },
+              padding: 12,
+              cornerRadius: 12,
+              callbacks: {
+                label: (c) => {
+                  const row = rows[c.dataIndex];
+                  return ` ${fmtNum(row.quantity, 3)} ${d.unit || "kWh"}  ·  ৳${fmtNum(row.amount)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: "#64748B", font: { family: "Inter", size: 11 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "#EEF2F6" },
+              border: { display: false },
+              ticks: { color: "#64748B", font: { family: "Inter", size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderRecentActivity() {
+      const d = state.meterData;
+      const list = document.getElementById("recentActivityList");
+      const items = [
+        ...(d.recharges || []).map(x => ({ ...x, _kind: "recharge" })),
+        ...(d.prepaidBills || []).map(x => ({ ...x, _kind: "bill" }))
+      ].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 4);
+
+      if (!items.length) {
+        list.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-muted py-10">No recent activity found.</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map(item => {
+        const isRec = item._kind === "recharge";
+        return `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/80 border border-line/60">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${isRec ? "bg-teal-50 text-teal-700" : "bg-slate-200/70 text-slate-700"} flex items-center justify-center shrink-0">
+                <i data-lucide="${isRec ? "arrow-down-left" : "zap"}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-ink truncate">${isRec ? "Recharge" : (item.label || "Prepaid Bill")}</p>
+                <p class="text-[11px] text-muted tabular mt-0.5">${item.date || "—"}</p>
+              </div>
+            </div>
+            <p class="text-sm font-bold tabular ${isRec ? "text-teal-700" : "text-ink"} shrink-0">
+              ${isRec ? "+" : "-"}৳${fmtNum(item.amount)}
+            </p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderUsageView() {
+      const d = state.meterData;
+      if (!d) return;
+      const rows = state.usageRange === 7 ? (d.usageLast7Days || []) : (d.usageLast30Days || []);
+      const isQty = state.usageMetric === "qty";
+      const unitLabel = isQty ? (d.unit || "kWh") : "৳";
+
+      const values = rows.map(r => isQty ? (Number(r.quantity) || 0) : (Number(r.amount) || 0));
+      const total = values.reduce((a, b) => a + b, 0);
+      const avg = rows.length ? total / rows.length : 0;
+      const peak = values.length ? Math.max(...values) : 0;
+
+      document.getElementById("usageStatTotal").textContent = isQty ? `${fmtNum(total)} ${unitLabel}` : `৳${fmtNum(total)}`;
+      document.getElementById("usageStatAvg").textContent = isQty ? `${fmtNum(avg)} ${unitLabel}` : `৳${fmtNum(avg)}`;
+      document.getElementById("usageStatPeak").textContent = isQty ? `${fmtNum(peak)} ${unitLabel}` : `৳${fmtNum(peak)}`;
+      document.getElementById("usageRowCount").textContent = `${rows.length} day${rows.length === 1 ? "" : "s"}`;
+
+      const ctx = document.getElementById("usageDetailChart");
+      if (ctx) {
+        if (usageDetailChartInstance) usageDetailChartInstance.destroy();
+        usageDetailChartInstance = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: rows.map(r => r.label),
+            datasets: [{
+              label: isQty ? (d.unit || "kWh") : "BDT",
+              data: values,
+              backgroundColor: isQty ? "#0D9488" : "#0B1220",
+              borderRadius: 10,
+              maxBarThickness: 48
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: "#0B1220",
+                padding: 12,
+                cornerRadius: 12,
+                callbacks: {
+                  label: (c) => {
+                    const row = rows[c.dataIndex];
+                    return ` ${fmtNum(row.quantity, 3)} ${d.unit || "kWh"} · ৳${fmtNum(row.amount)}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, border: { display: false }, ticks: { color: "#64748B", font: { size: 11 } } },
+              y: { beginAtZero: true, grid: { color: "#EEF2F6" }, border: { display: false }, ticks: { color: "#64748B", font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      const list = document.getElementById("usageList");
+      if (!rows.length) {
+        list.innerHTML = `<div class="px-5 py-10 text-center text-sm text-muted">No recorded usage data for this period.</div>`;
+        return;
+      }
+
+      const maxVal = Math.max(peak, 0.0001);
+      list.innerHTML = [...rows].reverse().map(r => {
+        const v = isQty ? (Number(r.quantity) || 0) : (Number(r.amount) || 0);
+        const pct = Math.max(4, Math.round((v / maxVal) * 100));
+        return `
+          <div class="px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between mb-2">
+                <p class="text-sm font-semibold text-ink">${r.label}</p>
+                <p class="text-xs text-muted tabular">${r.date}</p>
+              </div>
+              <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full ${isQty ? "bg-teal-500" : "bg-[#0B1220]"}" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="text-right shrink-0 w-24">
+              <p class="text-sm font-bold tabular text-ink">${fmtNum(r.quantity, 3)} ${d.unit || "kWh"}</p>
+              <p class="text-xs font-medium text-muted tabular mt-0.5">৳${fmtNum(r.amount)}</p>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderBillsView() {
+      const d = state.meterData;
+      const list = document.getElementById("billsList");
+      const recharges = (d.recharges || []).map((x, i) => ({ ...x, _kind: "recharge", _uid: `r-${i}` }));
+      const bills = (d.prepaidBills || []).map((x, i) => ({ ...x, _kind: "bill", _uid: `b-${i}` }));
+
+      let items = [];
+      if (state.billFilter === "recharges") items = recharges;
+      else if (state.billFilter === "bills") items = bills;
+      else items = [...recharges, ...bills].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+      if (!items.length) {
+        const msg = state.billFilter === "recharges"
+          ? "No payment recharge records found in the last 120 days."
+          : "No billing records available for this filter.";
+        list.innerHTML = `
+          <div class="card p-10 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
+              <i data-lucide="receipt" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-semibold text-ink">Nothing here yet</p>
+            <p class="text-xs text-muted mt-1">${msg}</p>
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      list.innerHTML = items.map(item => {
+        const isRec = item._kind === "recharge";
+        const isOpen = state.expandedBillId === item._uid;
+        const charges = [];
+        if (item.custom2 && typeof item.custom2 === "object") {
+          Object.values(item.custom2).forEach(f => {
+            if (f && f.name && f.value !== "" && f.value !== null && f.value !== undefined) {
+              const num = Number(f.value);
+              if (num > 0) charges.push({ name: CHARGE_LABELS[f.name] || f.name, value: num });
+            }
+          });
+        }
+
+        return `
+          <div class="card overflow-hidden">
+            <button type="button" data-bill-toggle="${item._uid}" class="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition">
+              <div class="flex items-center gap-3.5 min-w-0">
+                <div class="w-10 h-10 rounded-2xl ${isRec ? "bg-teal-50 text-teal-700" : "bg-slate-100 text-slate-700"} flex items-center justify-center shrink-0">
+                  <i data-lucide="${isRec ? "arrow-down-left" : "file-text"}" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-ink truncate">${isRec ? "Payment Recharge" : (item.label || "Prepaid Bill")}</p>
+                  <p class="text-xs text-muted tabular mt-0.5">${item.date || "—"}${item.kWh ? ` · ${fmtNum(item.kWh, 3)} kWh` : ""}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <p class="text-base font-bold tabular ${isRec ? "text-teal-700" : "text-ink"}">${isRec ? "+" : "-"}৳${fmtNum(item.amount)}</p>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}"></i>
+              </div>
+            </button>
+
+            <div class="bill-details ${isOpen ? "open" : ""}">
+              <div>
+                <div class="px-5 pb-5 pt-2 border-t border-line bg-slate-50/60 space-y-2">
+                  ${charges.length ? charges.map(c => `
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="text-muted">${c.name}</span>
+                      <span class="font-semibold text-ink tabular">৳${fmtNum(c.value)}</span>
+                    </div>
+                  `).join("") : `<p class="text-xs text-muted">No itemized charge breakdown provided.</p>`}
+                  <div class="pt-2 mt-2 border-t border-line/80 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Txn ID: <span class="tabular font-medium text-ink">${item.txnId || "—"}</span></span>
+                    <span>${item.descr || item.currencyCode || "BDT"}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-bill-toggle]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const uid = btn.dataset.billToggle;
+          state.expandedBillId = state.expandedBillId === uid ? null : uid;
+          renderBillsView();
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderSettingsView() {
+      const d = state.meterData;
+      const specs = [
+        { label: "Room", value: d.room ? `Room ${d.room}` : "—" },
+        { label: "Customer Name", value: d.customerName || "—" },
+        { label: "Customer ID", value: d.customerNumber || "—", copy: true },
+        { label: "Account ID", value: d.accountId || "—", copy: true },
+        { label: "Meter Serial", value: d.meterSerial || "—", copy: true },
+        { label: "Tariff Plan", value: d.tariff || "—" },
+        { label: "Portal Updated", value: formatUpdated(d.updated) }
+      ];
+
+      const list = document.getElementById("meterSpecsList");
+      list.innerHTML = specs.map(sp => `
+        <div class="px-5 py-3.5 flex items-center justify-between gap-4">
+          <span class="text-xs font-medium text-muted">${sp.label}</span>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-ink tabular">${sp.value}</span>
+            ${sp.copy ? `
+              <button type="button" data-copy="${sp.value}" data-copy-label="${sp.label}" class="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-ink transition" title="Copy ${sp.label}">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ""}
+          </div>
+        </div>
+      `).join("");
+
+      list.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => copyText(btn.dataset.copy, btn.dataset.copyLabel));
+      });
+
+      document.getElementById("lastFetchedMeta").textContent = `Last fetched: ${d.fetchedAt || "—"}`;
+    }
+
+    // ==================== EVENT WIRING ====================
+    function init() {
+      updateServerBadges();
+
+      // Default statement date range (last 30 days)
+      const today = new Date();
+      const thirtyAgo = new Date(today.getTime() - 30 * 86400000);
+      document.getElementById("stmtFromDate").value = thirtyAgo.toISOString().slice(0, 10);
+      document.getElementById("stmtToDate").value = today.toISOString().slice(0, 10);
+
+      // Export & certificate buttons
+      document.getElementById("downloadUsageCsvBtn").addEventListener("click", downloadUsageCSV);
+      document.getElementById("downloadBillsCsvBtn").addEventListener("click", downloadBillsCSV);
+      document.getElementById("dlBalanceCertBtn").addEventListener("click", downloadBalanceCertificate);
+      document.getElementById("dlAddressCertBtn").addEventListener("click", downloadAddressProofCertificate);
+      document.getElementById("dlStatementBtn").addEventListener("click", downloadStatementOfAccount);
+
+      // Login form
+      document.getElementById("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const cid = document.getElementById("customerIdInput").value.trim();
+        const errBox = document.getElementById("loginError");
+        const btn = document.getElementById("loginBtn");
+        errBox.classList.add("hidden");
+
+        if (!/^\d{6,}$/.test(cid)) {
+          errBox.textContent = "Please enter a valid numeric Customer ID.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Connecting...</span>`;
+        if (window.lucide) lucide.createIcons();
+
+        try {
+          const liveData = await fetchMeterFromServer(cid);
+          saveCustomerId(cid);
+          openDashboard(liveData, true);
+          checkForAppUpdate();
+          showToast("Signed in");
+        } catch (err) {
+          errBox.textContent = err.message || "Could not connect to server. Please check your Customer ID.";
+          errBox.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<span>Continue</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+          if (window.lucide) lucide.createIcons();
+        }
+      });
+
+      // Update reload button
+      document.getElementById("reloadUpdateBtn").addEventListener("click", () => {
+        window.location.reload(true);
+      });
+
+      // Set version label
+      const vl = document.getElementById("appVersionLogin");
+      if (vl) vl.textContent = APP_VERSION;
+
+      // Auto-restore persistent session (stays logged in until Sign Out)
+      const savedCid = getSavedCustomerId();
+      if (savedCid) {
+        document.getElementById("customerIdInput").value = savedCid;
+        fetchMeterFromServer(savedCid)
+          .then((liveData) => {
+            openDashboard(liveData, true);
+            checkForAppUpdate();
+          })
+          .catch(() => {
+            // Keep saved ID in case server is temporarily waking up
+          });
+      }
+
+      // Tab buttons (desktop + mobile)
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById("goToBillsBtn").addEventListener("click", () => switchTab("bills"));
+
+      // Overview chart range buttons
+      document.querySelectorAll(".overview-range-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.overviewRange = Number(btn.dataset.range);
+          document.querySelectorAll(".overview-range-btn").forEach(b => b.classList.toggle("active", b === btn));
+          renderOverviewChart();
+        });
+      });
+
+      // Usage controls
+      document.querySelectorAll(".usage-range-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.usageRange = Number(btn.dataset.urange);
+          document.querySelectorAll(".usage-range-btn").forEach(b => b.classList.toggle("active", b === btn));
+          renderUsageView();
+        });
+      });
+      document.querySelectorAll(".usage-metric-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.usageMetric = btn.dataset.umetric;
+          document.querySelectorAll(".usage-metric-btn").forEach(b => b.classList.toggle("active", b === btn));
+          renderUsageView();
+        });
+      });
+
+      // Bill filters
+      document.querySelectorAll(".bill-filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.billFilter = btn.dataset.bfilter;
+          state.expandedBillId = null;
+          document.querySelectorAll(".bill-filter-btn").forEach(b => b.classList.toggle("active", b === btn));
+          renderBillsView();
+        });
+      });
+
+      // Refresh button
+      document.getElementById("refreshBtn").addEventListener("click", async () => {
+        if (!state.meterData) return;
+        const icon = document.querySelector("#refreshBtn svg, #refreshBtn i");
+        if (icon) icon.classList.add("animate-spin");
+
+        try {
+          const fresh = await fetchMeterFromServer(state.meterData.customerNumber);
+          state.meterData = fresh;
+          state.isLive = true;
+          renderAll();
+          showToast("Live data refreshed");
+        } catch (err) {
+          showToast(err.message || "Refresh failed", true);
+        } finally {
+          if (icon) icon.classList.remove("animate-spin");
+        }
+      });
+
+      // Logout
+      document.getElementById("logoutBtn").addEventListener("click", signOut);
+
+      // Secret 3-tap dropdown on RAFIQ_VILA_3 brand header
+      const brandTrigger = document.getElementById("loginBrandTrigger");
+      const quickMenu = document.getElementById("quickAccessMenu");
+      let tapCount = 0;
+      let tapTimer = null;
+      if (brandTrigger && quickMenu) {
+        brandTrigger.addEventListener("click", (e) => {
+          e.stopPropagation();
+          tapCount += 1;
+          clearTimeout(tapTimer);
+          if (tapCount >= 3) {
+            tapCount = 0;
+            quickMenu.classList.toggle("hidden");
+          } else {
+            tapTimer = setTimeout(() => { tapCount = 0; }, 1200);
+          }
+        });
+        document.querySelectorAll(".quick-login-item").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const cid = btn.dataset.quickCid;
+            quickMenu.classList.add("hidden");
+            const input = document.getElementById("customerIdInput");
+            const form = document.getElementById("loginForm");
+            if (input && form && cid) {
+              input.value = cid;
+              if (typeof form.requestSubmit === "function") form.requestSubmit();
+              else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+            }
+          });
+        });
+        document.addEventListener("click", (e) => {
+          if (!quickMenu.contains(e.target) && !brandTrigger.contains(e.target)) {
+            quickMenu.classList.add("hidden");
+          }
+        });
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
