@@ -465,7 +465,7 @@
           <div>
             <h3 class="text-sm font-bold text-ink">Certificates &amp; Statements</h3>
             <p class="text-xs text-muted mt-1 leading-relaxed">
-              Generate and download official-style meter documents as printable files (save as PDF from your browser).
+              Download official PDF documents directly from the REB portal.
             </p>
           </div>
 
@@ -709,73 +709,72 @@ ${bodyHTML}
 </div></body></html>`;
     }
 
+    async function fetchOfficialPdf(url, filename, label) {
+      showToast(`Fetching official ${label}...`);
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `Server returned ${res.status}`);
+        }
+        const blob = await res.blob();
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(dlUrl);
+        }, 200);
+        showToast(`${label} downloaded`);
+      } catch (e) {
+        showToast(e.message || `Failed to fetch ${label}`, true);
+      }
+    }
+
     function downloadBalanceCertificate() {
       const d = state.meterData;
       if (!d) return;
-      const body = `
-        <p style="font-size:14px;line-height:1.6">This is to certify the current prepaid electricity meter status and remaining balance for the account listed below as recorded from the REB portal.</p>
-        <div class="grid">
-          <div class="box"><div class="lbl">Customer Name</div><div class="val">${d.customerName || "—"}</div></div>
-          <div class="box"><div class="lbl">Room Number</div><div class="val">${d.room ? "Room " + d.room : "—"}</div></div>
-          <div class="box"><div class="lbl">Customer ID</div><div class="val">${d.customerNumber || "—"}</div></div>
-          <div class="box"><div class="lbl">Account ID</div><div class="val">${d.accountId || "—"}</div></div>
-          <div class="box"><div class="lbl">Meter Serial</div><div class="val">${d.meterSerial || "—"}</div></div>
-          <div class="box"><div class="lbl">Connection Status</div><div class="val">${d.status || "—"}</div></div>
-          <div class="box"><div class="lbl">Tariff Plan</div><div class="val">${d.tariff || "—"}</div></div>
-          <div class="box"><div class="lbl">Current Balance</div><div class="val">৳ ${fmtNum(d.balance, 2)}</div></div>
-        </div>
-        <p style="font-size:12px;color:#64748b">Last portal update: ${formatUpdated(d.updated)}</p>`;
-      triggerDownload(`balance_certificate_room_${d.room || d.customerNumber}.html`, wrapCertificateHTML("Current Balance Certificate", body), "text/html;charset=utf-8;");
-      showToast("Balance Certificate downloaded");
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/document/balance/${cid}`,
+        `${d.customerNumber}_Balance_Certificate.pdf`,
+        "Balance Certificate"
+      );
     }
 
     function downloadAddressProofCertificate() {
       const d = state.meterData;
       if (!d) return;
-      const addr = d.mailingAddress || "Tengury, Shimulia, Ashulia, Dhaka - 1700";
-      const body = `
-        <p style="font-size:14px;line-height:1.6">This certifies that the electricity service connection listed below is registered under the following customer details and premise address.</p>
-        <div class="grid">
-          <div class="box"><div class="lbl">Customer Name</div><div class="val">${d.customerName || "—"}</div></div>
-          <div class="box"><div class="lbl">Room Number</div><div class="val">${d.room ? "Room " + d.room : "—"}</div></div>
-          <div class="box"><div class="lbl">Customer ID</div><div class="val">${d.customerNumber || "—"}</div></div>
-          <div class="box"><div class="lbl">Meter Serial</div><div class="val">${d.meterSerial || "—"}</div></div>
-          <div class="box" style="grid-column:1 / -1"><div class="lbl">Registered Service Address</div><div class="val">${addr}</div></div>
-        </div>
-        <p style="font-size:12px;color:#64748b">Account ID: ${d.accountId || "—"} · Tariff: ${d.tariff || "—"}</p>`;
-      triggerDownload(`address_proof_room_${d.room || d.customerNumber}.html`, wrapCertificateHTML("Address Proof Certificate", body), "text/html;charset=utf-8;");
-      showToast("Address Proof Certificate downloaded");
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/document/address/${cid}`,
+        `${d.customerNumber}_Address_Proof.pdf`,
+        "Address Proof"
+      );
     }
 
     function downloadStatementOfAccount() {
       const d = state.meterData;
       if (!d) return;
-      const from = document.getElementById("stmtFromDate").value || "0000-01-01";
-      const to = document.getElementById("stmtToDate").value || "9999-12-31";
-
-      const allTxns = [
-        ...(d.recharges || []).map(x => ({ date: x.date || "", type: "Recharge", desc: x.paymentStatus || "Payment", kwh: "", amt: Number(x.amount) || 0, txnId: x.txnId || "", sign: "+" })),
-        ...(d.prepaidBills || []).map(x => ({ date: x.date || "", type: "Prepaid Bill", desc: x.descr || "Electricity", kwh: x.kWh || "", amt: Number(x.amount) || 0, txnId: x.txnId || "", sign: "-" }))
-      ].filter(t => t.date >= from && t.date <= to).sort((a, b) => a.date.localeCompare(b.date));
-
-      const totalRec = allTxns.filter(t => t.sign === "+").reduce((s, t) => s + t.amt, 0);
-      const totalBill = allTxns.filter(t => t.sign === "-").reduce((s, t) => s + t.amt, 0);
-
-      const rowsHtml = allTxns.length
-        ? allTxns.map(t => `<tr><td>${t.date}</td><td>${t.type}</td><td>${t.desc}</td><td class="num">${t.kwh ? fmtNum(t.kwh, 3) : "—"}</td><td class="num">${t.sign}৳${fmtNum(t.amt)}</td></tr>`).join("")
-        : `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:20px">No transactions found in the selected date range.</td></tr>`;
-
-      const body = `
-        <div class="grid">
-          <div class="box"><div class="lbl">Customer</div><div class="val">${d.customerName || "—"} (${d.room ? "Room " + d.room : "—"})</div></div>
-          <div class="box"><div class="lbl">Period</div><div class="val">${from} to ${to}</div></div>
-          <div class="box"><div class="lbl">Total Recharges</div><div class="val">+৳ ${fmtNum(totalRec)}</div></div>
-          <div class="box"><div class="lbl">Total Billed</div><div class="val">-৳ ${fmtNum(totalBill)}</div></div>
-        </div>
-        <table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th class="num">kWh</th><th class="num">Amount</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-        <p style="font-size:12px;color:#64748b;margin-top:16px">Current Balance: ৳ ${fmtNum(d.balance, 2)} · Customer ID: ${d.customerNumber || "—"} · Meter: ${d.meterSerial || "—"}</p>`;
-      triggerDownload(`statement_room_${d.room || d.customerNumber}_${from}_${to}.html`, wrapCertificateHTML("Statement of Account", body), "text/html;charset=utf-8;");
-      showToast("Statement of Account downloaded");
+      const from = document.getElementById("stmtFromDate").value;
+      const to = document.getElementById("stmtToDate").value;
+      if (!from || !to) {
+        showToast("Please select From and To dates", true);
+        return;
+      }
+      if (to < from) {
+        showToast("To Date must be after From Date", true);
+        return;
+      }
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/document/statement/${cid}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+        `${d.customerNumber}_Statement_${from}_${to}.pdf`,
+        "Statement of Account"
+      );
     }
 
     // ==================== UTILITIES ====================
