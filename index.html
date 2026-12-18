@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -640,7 +639,48 @@
 
     // ==================== DOWNLOAD & CERTIFICATE HELPERS ====================
     function triggerDownload(filename, content, mimeType) {
-      const blob = new Blob([content], { type: mimeType });
+      const type = mimeType || "text/csv;charset=utf-8;";
+      // 1. Native Android APK JS bridge (if available)
+      if (window.AndroidDownloader) {
+        try {
+          if (typeof window.AndroidDownloader.downloadBase64 === "function") {
+            const b64 = btoa(unescape(encodeURIComponent(content)));
+            window.AndroidDownloader.downloadBase64(b64, filename, type);
+            showToast(`${filename} saved to Downloads`);
+            return;
+          }
+          if (typeof window.AndroidDownloader.downloadCsv === "function") {
+            window.AndroidDownloader.downloadCsv(content, filename);
+            showToast(`${filename} saved to Downloads`);
+            return;
+          }
+          if (typeof window.AndroidDownloader.saveFile === "function") {
+            window.AndroidDownloader.saveFile(filename, content, type);
+            showToast(`${filename} saved to Downloads`);
+            return;
+          }
+        } catch (err) {
+          // Fall through to share / blob fallback
+        }
+      }
+
+      const blob = new Blob([content], { type });
+
+      // 2. Android WebView / Mobile: use native Share sheet if supported for files
+      if (isAndroidWebView() && typeof navigator.share === "function" && typeof File === "function") {
+        try {
+          const file = new File([blob], filename, { type });
+          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: filename }).catch(() => {});
+            showToast("Choose Save / Files to download CSV");
+            return;
+          }
+        } catch (err) {
+          // Fall through
+        }
+      }
+
+      // 3. Standard browser download (Chrome / Desktop)
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -650,7 +690,8 @@
       setTimeout(() => {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-      }, 150);
+      }, 300);
+      showToast(`${filename} downloaded`);
     }
 
     function csvEscape(v) {
@@ -661,46 +702,27 @@
     function downloadUsageCSV() {
       const d = state.meterData;
       if (!d) return;
-      const rows = state.usageRange === 7 ? (d.usageLast7Days || []) : (d.usageLast30Days || []);
+      const range = state.usageRange === 7 ? 7 : 30;
+      const rows = range === 7 ? (d.usageLast7Days || []) : (d.usageLast30Days || []);
       if (!rows.length) { showToast("No usage rows to export", true); return; }
-      const header = ["Date", "Label", `Energy (${d.unit || "kWh"})`, "Amount (BDT)"].map(csvEscape).join(",");
-      const body = rows.map(r => [r.date, r.label, r.quantity, r.amount].map(csvEscape).join(",")).join("\n");
-      triggerDownload(`usage_room_${d.room || d.customerNumber}_${state.usageRange}d.csv`, header + "\n" + body, "text/csv;charset=utf-8;");
-      showToast("Usage CSV downloaded");
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/export/usage/${cid}?range=${range}`,
+        `${d.customerNumber}_usage_${range}d.csv`,
+        "Usage CSV"
+      );
     }
 
     function downloadBillsCSV() {
       const d = state.meterData;
       if (!d) return;
-      const recharges = (d.recharges || []).map(x => ({ ...x, _kind: "Recharge" }));
-      const bills = (d.prepaidBills || []).map(x => ({ ...x, _kind: "Prepaid Bill" }));
-      let items = [];
-      if (state.billFilter === "recharges") items = recharges;
-      else if (state.billFilter === "bills") items = bills;
-      else items = [...recharges, ...bills].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-      if (!items.length) { showToast("No records to export", true); return; }
-
-      const header = ["Date", "Type", "Description", "Amount (BDT)", "kWh", "Energy Charge", "Demand Charge", "Meter Rent", "Installment", "Txn ID"].map(csvEscape).join(",");
-      const body = items.map(item => {
-        const c = {};
-        if (item.custom2 && typeof item.custom2 === "object") {
-          Object.values(item.custom2).forEach(f => { if (f && f.name) c[f.name] = f.value || ""; });
-        }
-        return [
-          item.date || "",
-          item._kind,
-          item.descr || item.label || "",
-          item.amount || "",
-          item.kWh || "",
-          c.ENERGY_CHARGE || "",
-          c.DEMAND_CHARGE || "",
-          c.METERRENT || "",
-          c.INSTALLAMT || "",
-          item.txnId || ""
-        ].map(csvEscape).join(",");
-      }).join("\n");
-      triggerDownload(`bills_room_${d.room || d.customerNumber}.csv`, header + "\n" + body, "text/csv;charset=utf-8;");
-      showToast("Bills & recharges CSV downloaded");
+      const filter = state.billFilter || "all";
+      const cid = encodeURIComponent(d.customerNumber);
+      fetchOfficialPdf(
+        `${API_BASE_URL}/api/export/bills/${cid}?filter=${encodeURIComponent(filter)}`,
+        `${d.customerNumber}_bills_${filter}.csv`,
+        "Bills CSV"
+      );
     }
 
     function wrapCertificateHTML(title, bodyHTML) {
@@ -758,9 +780,18 @@ ${bodyHTML}
           return;
         }
         if (isAndroidWebView()) {
-          // Real HTTPS URL triggers Android DownloadManager directly into Downloads/
-          window.location.href = url;
-          showToast(`Downloading ${label} to Downloads...`);
+          // Open in system browser / DownloadManager to avoid WebView ERR_BLOCKED_BY_CSP
+          const win = window.open(url, "_blank", "noopener");
+          if (!win) {
+            const a = document.createElement("a");
+            a.href = url;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => document.body.removeChild(a), 300);
+          }
+          showToast(`Opening ${label} download...`);
           return;
         }
         const blob = await res.blob();
@@ -1019,7 +1050,11 @@ ${bodyHTML}
       const hud = document.getElementById("heroUpdatedDesktop");
       if (hud) hud.textContent = updated12h;
       const hum = document.getElementById("heroUpdatedMobile");
-      if (hum) hum.innerHTML = `<i data-lucide="clock" class="w-3 h-3 text-teal-300 shrink-0"></i><span>Last portal update: ${escapeHtml(updated12h)}</span>`;
+      if (hum) {
+        hum.innerHTML = `<i data-lucide="clock" class="w-3 h-3 text-teal-300 shrink-0"></i><span></span>`;
+        const spanEl = hum.querySelector("span");
+        if (spanEl) spanEl.textContent = `Last portal update: ${updated12h}`;
+      }
 
       document.getElementById("kpi7Amt").textContent = `৳${fmtNum(s.last7TotalAmt)}`;
       document.getElementById("kpi7Qty").textContent = `${fmtNum(s.last7TotalQty)} ${d.unit || "kWh"}`;
