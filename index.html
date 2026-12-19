@@ -436,7 +436,7 @@
               class="pressable inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-ink text-xs font-semibold"
             >
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>CSV</span>
+              <span>PDF</span>
             </button>
           </div>
           <div id="usageList" class="divide-y divide-line"></div>
@@ -462,7 +462,7 @@
               class="pressable inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-line hover:bg-slate-50 text-ink text-xs font-semibold"
             >
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>Export CSV</span>
+              <span>Export PDF</span>
             </button>
           </div>
         </div>
@@ -707,9 +707,9 @@
       if (!rows.length) { showToast("No usage rows to export", true); return; }
       const cid = encodeURIComponent(d.customerNumber);
       fetchOfficialPdf(
-        `${API_BASE_URL}/api/export/usage/${cid}?range=${range}`,
-        `${d.customerNumber}_usage_${range}d.csv`,
-        "Usage CSV"
+        `${API_BASE_URL}/api/export/usage-pdf/${cid}?range=${range}`,
+        `${d.customerNumber}_usage_${range}d.pdf`,
+        "Usage PDF"
       );
     }
 
@@ -719,9 +719,9 @@
       const filter = state.billFilter || "all";
       const cid = encodeURIComponent(d.customerNumber);
       fetchOfficialPdf(
-        `${API_BASE_URL}/api/export/bills/${cid}?filter=${encodeURIComponent(filter)}`,
-        `${d.customerNumber}_bills_${filter}.csv`,
-        "Bills CSV"
+        `${API_BASE_URL}/api/export/bills-pdf/${cid}?filter=${encodeURIComponent(filter)}`,
+        `${d.customerNumber}_bills_${filter}.pdf`,
+        "Bills PDF"
       );
     }
 
