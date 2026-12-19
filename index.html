@@ -925,25 +925,7 @@ ${bodyHTML}
       }
     }
 
-    async function checkForAppUpdate() {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/app-info`, { cache: "no-store" });
-        if (!res.ok) return;
-        const info = await res.json();
-        const banner = document.getElementById("updateBanner");
-        const txt = document.getElementById("updateBannerText");
-        if (!banner || !txt) return;
-        const hasNewVersion = info.version && info.version !== APP_VERSION;
-        if (hasNewVersion || info.announcement) {
-          txt.textContent = info.announcement || `New version v${info.version} is available — tap Update to refresh.`;
-          banner.classList.remove("hidden");
-        }
-      } catch (e) {
-        // Silent fail if endpoint is not yet enabled
-      }
-    }
-
-    // ==================== NAVIGATION ====================
+// ==================== NAVIGATION ====================
     function switchTab(tabName) {
       state.activeTab = tabName;
       document.querySelectorAll(".tab-panel").forEach(p => {
@@ -1466,11 +1448,6 @@ ${bodyHTML}
           btn.innerHTML = `<span>Continue</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
           if (window.lucide) lucide.createIcons();
         }
-      });
-
-      // Update reload button
-      document.getElementById("reloadUpdateBtn").addEventListener("click", () => {
-        window.location.reload(true);
       });
 
       // Set version label
