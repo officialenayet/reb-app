@@ -910,7 +910,9 @@ ${bodyHTML}
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json.error || json.message || `Server returned ${res.status}`);
+        const err = new Error(json.error || json.message || `Server returned ${res.status}`);
+        err.pending = Boolean(json.pending);
+        throw err;
       }
       if (!json.found) {
         throw new Error(json.message || "Meter not found for this Customer ID.");
@@ -989,7 +991,7 @@ ${bodyHTML}
       const roomLabel = d.room ? `Room ${d.room}` : "Meter";
       const bal = Number(d.balance) || 0;
       const isNegative = bal < 0;
-      const isConnected = String(d.status).toLowerCase().includes("connected") && !String(d.status).toLowerCase().includes("disconnected");
+      const isConnected = /connect|active/i.test(d.status || "") && !/disconnect|inactive|suspend/i.test(d.status || "") && bal >= 0;
 
       document.getElementById("headerSubtitle").textContent = `${roomLabel} · ${d.customerNumber}`;
       document.getElementById("heroRoomBadge").textContent = roomLabel;
@@ -1003,13 +1005,18 @@ ${bodyHTML}
 
       document.getElementById("heroBalanceValue").textContent = fmtNum(bal, 2);
       document.getElementById("heroGlowA").className = "hero-glow -top-16 -right-12 " + (isNegative ? "bg-red-500" : "bg-teal-500");
+      const avgDaily = Number(s.avgDailyAmt) || 0;
+      const rawDays = Number(d.daysRemaining) || 0;
+      const estDays = bal > 0
+        ? (rawDays > 0 ? Math.round(rawDays * 10) / 10 : (avgDaily > 0 ? Math.round((bal / avgDaily) * 10) / 10 : 0))
+        : 0;
       const noteEl = document.getElementById("heroBalanceNote");
       if (isNegative) {
         noteEl.className = "text-xs text-red-200/95 mt-2.5 flex items-center gap-1.5";
         noteEl.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5 shrink-0"></i><span>Negative balance — recharge recommended to avoid disconnection.</span>`;
       } else {
         noteEl.className = "text-xs text-teal-200/95 mt-2.5 flex items-center gap-1.5";
-        noteEl.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i><span>Balance is healthy${d.daysRemaining && d.daysRemaining !== "0" ? ` · ~${d.daysRemaining} days remaining` : ""}.</span>`;
+        noteEl.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i><span>Balance is healthy${estDays > 0 ? ` · Est. ~${estDays} days remaining (avg. daily use)` : ""}.</span>`;
       }
 
       document.getElementById("heroName").textContent = d.customerName || "—";
@@ -1030,7 +1037,7 @@ ${bodyHTML}
       document.getElementById("kpi30Qty").textContent = `${fmtNum(s.last30TotalQty)} ${d.unit || "kWh"} · ${s.last30DaysCount || 0} days`;
       document.getElementById("kpiAvgAmt").textContent = `৳${fmtNum(s.avgDailyAmt)}`;
       document.getElementById("kpiAvgQty").textContent = `${fmtNum(s.avgDailyQty)} ${d.unit || "kWh"} / day`;
-      document.getElementById("kpiDaysLeft").textContent = d.daysRemaining || "0";
+      document.getElementById("kpiDaysLeft").textContent = bal <= 0 ? "0" : (estDays > 0 ? `~${estDays}` : "—");
       document.getElementById("kpi30Est").textContent = d.thirtyDayAvg && d.thirtyDayAvg !== "-"
         ? `REB est. ৳${d.thirtyDayAvg}/mo`
         : "No monthly estimate";
@@ -1441,6 +1448,9 @@ ${bodyHTML}
           openDashboard(liveData, true);
       showToast("Signed in");
         } catch (err) {
+          errBox.className = err.pending
+            ? "text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-3.5 py-2.5"
+            : "text-xs font-medium text-red-700 bg-red-50 border border-red-200/80 rounded-xl px-3.5 py-2.5";
           errBox.textContent = err.message || "Could not connect to server. Please check your Customer ID.";
           errBox.classList.remove("hidden");
         } finally {
