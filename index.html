@@ -9,6 +9,10 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RAFIQ_VILA_3" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -1582,6 +1586,141 @@ ${bodyHTML}
     }
 
     window.addEventListener("DOMContentLoaded", init);
+  </script>
+
+  <!-- ==================== PWA INSTALL UI (ADDITIVE ONLY) ==================== -->
+  <button
+    id="pwaInstallFab"
+    type="button"
+    class="hidden fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0B1220] text-white text-xs font-semibold border border-teal-400/40 shadow-lg hover:bg-[#13203A] transition"
+  >
+    <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+    <span>Install App</span>
+  </button>
+
+  <div
+    id="pwaInstallModal"
+    class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0B1220]/60 backdrop-blur-xs p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pwaInstallTitle"
+  >
+    <div class="w-full max-w-sm bg-white rounded-3xl border border-[#E6EAF0] shadow-2xl p-5 text-[#0B1220]">
+      <div class="flex items-start gap-3.5">
+        <div class="w-12 h-12 rounded-2xl shrink-0 bg-[#0B1220] border border-teal-400/30 flex items-center justify-center shadow-sm" aria-hidden="true">
+          <div class="w-7 h-7 rounded-lg bg-[#0D9488] flex items-center justify-center">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 fill-white"><path d="M13 2L4.5 13.5H11L10 22L19.5 10.5H13L13 2Z"/></svg>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <h3 id="pwaInstallTitle" class="text-base font-bold leading-snug">Install RAFIQ_VILA_3 App</h3>
+          <p class="text-xs text-[#64748B] mt-1 leading-relaxed">
+            হোম স্ক্রিনে যুক্ত করুন—এক ট্যাপেই দ্রুত মিটারের ব্যালেন্স ও বিল দেখতে পারবেন।
+          </p>
+        </div>
+      </div>
+
+      <div id="pwaInstallHint" class="hidden mt-3.5 text-xs text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-3.5 py-2.5 leading-relaxed"></div>
+
+      <div class="mt-4 flex items-center gap-2.5">
+        <button
+          id="pwaInstallNowBtn"
+          type="button"
+          class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-semibold transition"
+        >
+          <span>Install / Add</span>
+        </button>
+        <button
+          id="pwaInstallLaterBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl bg-[#F4F6F8] hover:bg-[#E6EAF0] text-[#0B1220] text-sm font-medium transition"
+        >
+          Later
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+
+      const isStandalone = () =>
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+
+      if (isStandalone()) return;
+
+      const modal = document.getElementById("pwaInstallModal");
+      const fab = document.getElementById("pwaInstallFab");
+      const installBtn = document.getElementById("pwaInstallNowBtn");
+      const laterBtn = document.getElementById("pwaInstallLaterBtn");
+      const hint = document.getElementById("pwaInstallHint");
+
+      let deferredPrompt = null;
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+      const showModal = () => {
+        if (!modal || isStandalone()) return;
+        modal.classList.remove("hidden");
+        if (fab) fab.classList.add("hidden");
+      };
+
+      const hideModalShowFab = () => {
+        if (modal) modal.classList.add("hidden");
+        if (fab && !isStandalone()) fab.classList.remove("hidden");
+      };
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (hint) hint.classList.add("hidden");
+        showModal();
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        if (modal) modal.classList.add("hidden");
+        if (fab) fab.classList.add("hidden");
+      });
+
+      if (installBtn) {
+        installBtn.addEventListener("click", async () => {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            const choice = await deferredPrompt.userChoice.catch(() => null);
+            deferredPrompt = null;
+            if (choice && choice.outcome === "accepted") {
+              if (modal) modal.classList.add("hidden");
+              if (fab) fab.classList.add("hidden");
+            } else {
+              hideModalShowFab();
+            }
+            return;
+          }
+          if (hint) {
+            hint.innerHTML = isIOS
+              ? "iPhone / Safari: নিচের <b>Share (↑)</b> বাটনে ট্যাপ করে <b>Add to Home Screen</b> সিলেক্ট করুন।"
+              : "ব্রাউজারের উপরের <b>মেনু (⋮)</b> বাটনে ট্যাপ করে <b>Install app</b> বা <b>Add to Home screen</b> সিলেক্ট করুন।";
+            hint.classList.remove("hidden");
+          }
+        });
+      }
+
+      if (laterBtn) laterBtn.addEventListener("click", hideModalShowFab);
+      if (fab) fab.addEventListener("click", showModal);
+
+      // Show prompt automatically on browser open (if not already installed)
+      window.addEventListener("load", () => {
+        setTimeout(() => {
+          if (!isStandalone()) showModal();
+        }, 900);
+      });
+    })();
   </script>
 </body>
 </html>
