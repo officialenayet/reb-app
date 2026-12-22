@@ -716,7 +716,7 @@
     }
 
     function wrapCertificateHTML(title, bodyHTML) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = formatBdDateObj(new Date(), true);
       return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
@@ -880,40 +880,116 @@ ${bodyHTML}
       return val.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
 
+    const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTH_MAP = {
+      jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+      apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+      aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+      oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+    };
+
+    function formatDateParts(day, month, year, hour, min) {
+      const dd = String(day).padStart(2, "0");
+      const mon = MONTH_NAMES[month - 1] || String(month).padStart(2, "0");
+      if (hour === undefined || min === undefined || hour === null || min === null) {
+        return `${dd} ${mon} ${year}`;
+      }
+      const hrNum = Number(hour);
+      const ampm = hrNum >= 12 ? "PM" : "AM";
+      const hr12 = hrNum % 12 || 12;
+      const mm = String(min).padStart(2, "0");
+      return `${dd} ${mon} ${year}, ${hr12}:${mm} ${ampm}`;
+    }
+
+    function formatBdDateObj(dateObj, includeTime = true) {
+      if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return "—";
+      // Shift UTC timestamp by +06:00 (Asia/Dhaka, no DST)
+      const bd = new Date(dateObj.getTime() + 6 * 3600000);
+      const y = bd.getUTCFullYear();
+      const mo = bd.getUTCMonth() + 1;
+      const d = bd.getUTCDate();
+      if (!includeTime) return formatDateParts(d, mo, y);
+      return formatDateParts(d, mo, y, bd.getUTCHours(), bd.getUTCMinutes());
+    }
+
     function formatUpdated(raw) {
       if (!raw) return "—";
+      if (raw instanceof Date) return formatBdDateObj(raw, true);
       const s = String(raw).trim();
-      // ISO: YYYY-MM-DD[T ]HH:MM...
-      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[-T ](\d{2})[.:](\d{2})(?:[.:](\d{2}))?)?/);
+      if (!s || s === "—") return "—";
+
+      // ISO / Oracle CC&B: YYYY-MM-DD[ ,T-HH:MM[:SS[.fff]][ AM/PM][Z|±HH:MM]]
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[,T \-]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.\d+)?)?(?:\s*([AP]M))?\s*(Z|[+-]\d{2}:?\d{2})?)?$/i);
       if (m) {
-        const y = m[1], mo = m[2], d = m[3];
+        const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+        if (mo < 1 || mo > 12 || d < 1 || d > 31) return s;
         if (m[4] !== undefined && m[5] !== undefined) {
           let hr = parseInt(m[4], 10);
-          const min = m[5];
-          const ampm = hr >= 12 ? "PM" : "AM";
-          hr = hr % 12 || 12;
-          return `${d}-${mo}-${y}, ${hr}:${min} ${ampm}`;
+          const min = parseInt(m[5], 10);
+          const sec = parseInt(m[6] || "0", 10);
+          const ampm = m[7] ? m[7].toUpperCase() : "";
+          if (ampm) {
+            if (hr < 1 || hr > 12) return s;
+            if (ampm === "PM" && hr !== 12) hr += 12;
+            else if (ampm === "AM" && hr === 12) hr = 0;
+          }
+          if (hr > 23 || min > 59 || sec > 59) return s;
+          if (m[8]) {
+            const tzU = m[8].toUpperCase();
+            let offsetMin = 0;
+            if (tzU !== "Z") {
+              const sign = tzU[0] === "+" ? 1 : -1;
+              const digits = tzU.slice(1).replace(":", "");
+              offsetMin = sign * (parseInt(digits.slice(0, 2), 10) * 60 + parseInt(digits.slice(2, 4), 10));
+            }
+            const utcMs = Date.UTC(y, mo - 1, d, hr, min, sec) - offsetMin * 60000;
+            return formatBdDateObj(new Date(utcMs), true);
+          }
+          return formatDateParts(d, mo, y, hr, min);
         }
-        return `${d}-${mo}-${y}`;
+        return formatDateParts(d, mo, y);
       }
-      // Already DD-MM-YYYY or DD/MM/YYYY with optional time
-      const m2 = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[, T]+(\d{1,2})[:.](\d{2})(?:\s*([AP]M))?)?/i);
+
+      // DD-MM-YYYY or DD/MM/YYYY with optional 24h or 12h time
+      const m2 = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[, T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2})(?:\.\d+)?)?(?:\s*([AP]M))?)?$/i);
       if (m2) {
-        const d = String(m2[1]).padStart(2, "0");
-        const mo = String(m2[2]).padStart(2, "0");
-        const y = m2[3];
+        const d = parseInt(m2[1], 10), mo = parseInt(m2[2], 10), y = parseInt(m2[3], 10);
+        if (mo < 1 || mo > 12 || d < 1 || d > 31) return s;
         if (m2[4] !== undefined && m2[5] !== undefined) {
           let hr = parseInt(m2[4], 10);
-          const min = m2[5];
-          let ampm = m2[6] ? m2[6].toUpperCase() : "";
-          if (!ampm) {
-            ampm = hr >= 12 ? "PM" : "AM";
-            hr = hr % 12 || 12;
+          const min = parseInt(m2[5], 10);
+          const ampm = m2[7] ? m2[7].toUpperCase() : "";
+          if (ampm) {
+            if (hr < 1 || hr > 12) return s;
+            if (ampm === "PM" && hr !== 12) hr += 12;
+            else if (ampm === "AM" && hr === 12) hr = 0;
           }
-          return `${d}-${mo}-${y}, ${hr}:${min} ${ampm}`;
+          if (hr > 23 || min > 59) return s;
+          return formatDateParts(d, mo, y, hr, min);
         }
-        return `${d}-${mo}-${y}`;
+        return formatDateParts(d, mo, y);
       }
+
+      // Month-name: e.g. "22 Dec 2026, 7:44 PM", "22-Dec-2026", "22 Dec 2026 19:44"
+      const m3 = s.match(/^(\d{1,2})[\s-]+([A-Za-z]+)[\s-]+(\d{4})(?:[, T]+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*([AP]M))?)?$/i);
+      if (m3) {
+        const d = parseInt(m3[1], 10), mo = MONTH_MAP[m3[2].toLowerCase()], y = parseInt(m3[3], 10);
+        if (!mo || d < 1 || d > 31) return s;
+        if (m3[4] !== undefined && m3[5] !== undefined) {
+          let hr = parseInt(m3[4], 10);
+          const min = parseInt(m3[5], 10);
+          const ampm = m3[7] ? m3[7].toUpperCase() : "";
+          if (ampm) {
+            if (hr < 1 || hr > 12) return s;
+            if (ampm === "PM" && hr !== 12) hr += 12;
+            else if (ampm === "AM" && hr === 12) hr = 0;
+          }
+          if (hr > 23 || min > 59) return s;
+          return formatDateParts(d, mo, y, hr, min);
+        }
+        return formatDateParts(d, mo, y);
+      }
+
       return s;
     }
 
@@ -1527,7 +1603,7 @@ ${bodyHTML}
         btn.addEventListener("click", () => copyText(btn.dataset.copy, btn.dataset.copyLabel));
       });
 
-      document.getElementById("lastFetchedMeta").textContent = `Last fetched: ${d.fetchedAt || "—"}`;
+      document.getElementById("lastFetchedMeta").textContent = `Last fetched: ${d.fetchedAt ? formatUpdated(d.fetchedAt) : "—"}`;
     }
 
     // ==================== EVENT WIRING ====================
