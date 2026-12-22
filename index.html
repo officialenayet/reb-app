@@ -883,28 +883,85 @@ ${bodyHTML}
     function formatUpdated(raw) {
       if (!raw) return "—";
       const s = String(raw).trim();
-      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[-T ](\d{2})[.:](\d{2})(?:[.:](\d{2}))?/);
+      // ISO: YYYY-MM-DD[T ]HH:MM...
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[-T ](\d{2})[.:](\d{2})(?:[.:](\d{2}))?)?/);
       if (m) {
-        const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-        const y = m[1];
-        const mo = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
-        const d = parseInt(m[3], 10);
-        let hr = parseInt(m[4], 10);
-        const min = m[5];
-        const ampm = hr >= 12 ? "PM" : "AM";
-        hr = hr % 12 || 12;
-        return `${d} ${mo} ${y}, ${hr}:${min} ${ampm}`;
+        const y = m[1], mo = m[2], d = m[3];
+        if (m[4] !== undefined && m[5] !== undefined) {
+          let hr = parseInt(m[4], 10);
+          const min = m[5];
+          const ampm = hr >= 12 ? "PM" : "AM";
+          hr = hr % 12 || 12;
+          return `${d}-${mo}-${y}, ${hr}:${min} ${ampm}`;
+        }
+        return `${d}-${mo}-${y}`;
+      }
+      // Already DD-MM-YYYY or DD/MM/YYYY with optional time
+      const m2 = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[, T]+(\d{1,2})[:.](\d{2})(?:\s*([AP]M))?)?/i);
+      if (m2) {
+        const d = String(m2[1]).padStart(2, "0");
+        const mo = String(m2[2]).padStart(2, "0");
+        const y = m2[3];
+        if (m2[4] !== undefined && m2[5] !== undefined) {
+          let hr = parseInt(m2[4], 10);
+          const min = m2[5];
+          let ampm = m2[6] ? m2[6].toUpperCase() : "";
+          if (!ampm) {
+            ampm = hr >= 12 ? "PM" : "AM";
+            hr = hr % 12 || 12;
+          }
+          return `${d}-${mo}-${y}, ${hr}:${min} ${ampm}`;
+        }
+        return `${d}-${mo}-${y}`;
       }
       return s;
     }
 
     const CHARGE_LABELS = {
       ENERGY_CHARGE: "Energy Charge",
+      ENERGY_COST: "Energy Cost",
       DEMAND_CHARGE: "Demand Charge",
-      ADDITIONAL_LOAD_CHARGE: "Additional Load",
+      ADDITIONAL_LOAD_CHARGE: "Additional Load Charge",
       METERRENT: "Meter Rent",
-      INSTALLAMT: "Installment"
+      METER_RENT: "Meter Rent",
+      INSTALLAMT: "Installment",
+      VAT: "VAT",
+      REBATE1: "Rebate (Credit)",
+      REBATE: "Rebate (Credit)",
+      PAID_DEBT: "Paid Debt / Net Credit",
+      ADJUSTMENT: "Adjustment",
+      PFC: "Power Factor Charge",
+      ESTIMATE: "Estimated Charge",
+      SERVICE_CHARGE: "Service Charge",
+      LATE_FEE: "Late Fee",
+      PENALTY: "Penalty"
     };
+
+    const CHARGE_DESC = {
+      ENERGY_CHARGE: "Actual electricity consumed (kWh units)",
+      ENERGY_COST: "Actual electricity consumed (kWh units)",
+      DEMAND_CHARGE: "Fixed monthly charge for sanctioned load (kW)",
+      ADDITIONAL_LOAD_CHARGE: "Extra charge for exceeding sanctioned load",
+      METERRENT: "Monthly prepaid meter rental fee",
+      METER_RENT: "Monthly prepaid meter rental fee",
+      INSTALLAMT: "Scheduled repayment or meter installment",
+      VAT: "Government Value Added Tax on electricity",
+      REBATE1: "Discount/credit adjusted back to your meter",
+      REBATE: "Discount/credit adjusted back to your meter",
+      PAID_DEBT: "Amount applied toward balance or prior dues",
+      ADJUSTMENT: "Manual or system balance correction by REB",
+      PFC: "Fee for low power factor",
+      ESTIMATE: "Estimated usage adjustment",
+      SERVICE_CHARGE: "Utility account service fee",
+      LATE_FEE: "Additional fee for overdue amount",
+      PENALTY: "Penalty charge applied by REB"
+    };
+
+    const META_KEYS_HIDE = new Set([
+      "PAY_ID", "PAY_EVENT_ID", "ORDER_ID", "ORDERID", "TNDR_SOURCE_CD",
+      "TNDR_TYPE", "MODE", "CUSTOMER_NUMBER", "METER_NUMBER", "PBS_NAME",
+      "SANCTIONED_LOAD", "PAY_DT", "PAYMENT_DATE"
+    ]);
 
     // ==================== FETCHING ====================
     async function fetchMeterFromServer(customerId) {
@@ -992,7 +1049,15 @@ ${bodyHTML}
     function renderHeaderAndHero() {
       const d = state.meterData;
       const s = d.summary || {};
-      const roomLabel = d.room ? `Room ${d.room}` : "Meter";
+      const ROOM_TAGS = {
+        "8": "Motor",
+        "9": "Our Full Unit",
+        "10": "Freezes"
+      };
+      const baseRoom = d.room ? `Room ${d.room}` : "Meter";
+      const tagFromApi = (d.roomLabel || "").match(/\(([^)]+)\)/);
+      const roomTag = tagFromApi ? tagFromApi[1].trim() : (ROOM_TAGS[String(d.room || "")] || "");
+      const roomLabel = roomTag ? `${baseRoom} · ${roomTag}` : baseRoom;
       const bal = Number(d.balance) || 0;
       const isNegative = bal < 0;
       const isConnected = /connect|active/i.test(d.status || "") && !/disconnect|inactive|suspend/i.test(d.status || "") && bal >= 0;
@@ -1068,7 +1133,7 @@ ${bodyHTML}
       overviewChartInstance = new Chart(ctx, {
         type: "line",
         data: {
-          labels: rows.map(r => r.label),
+          labels: rows.map(r => r.date ? formatUpdated(r.date) : r.label),
           datasets: [{
             label: `Usage (${d.unit || "kWh"})`,
             data: rows.map(r => Number(r.quantity) || 0),
@@ -1136,19 +1201,24 @@ ${bodyHTML}
 
       list.innerHTML = items.map(item => {
         const isRec = item._kind === "recharge";
+        const isRebateItem = !isRec && (
+          Number(item.amount) < 0 ||
+          /rebate/i.test(`${item.label || ""} ${item.description || ""} ${item.descr || ""}`)
+        );
+        const showPlus = isRec || isRebateItem;
         return `
           <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/80 border border-line/60">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-9 h-9 rounded-xl ${isRec ? "bg-teal-50 text-teal-700" : "bg-slate-200/70 text-slate-700"} flex items-center justify-center shrink-0">
-                <i data-lucide="${isRec ? "arrow-down-left" : "zap"}" class="w-4 h-4"></i>
+              <div class="w-9 h-9 rounded-xl ${showPlus ? "bg-teal-50 text-teal-700" : "bg-slate-200/70 text-slate-700"} flex items-center justify-center shrink-0">
+                <i data-lucide="${isRec ? "arrow-down-left" : (isRebateItem ? "sparkles" : "zap")}" class="w-4 h-4"></i>
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-semibold text-ink truncate">${isRec ? "Recharge" : (item.label || "Prepaid Bill")}</p>
-                <p class="text-[11px] text-muted tabular mt-0.5">${item.date || "—"}</p>
+                <p class="text-[11px] text-muted tabular mt-0.5">${formatUpdated(item.date)}</p>
               </div>
             </div>
-            <p class="text-sm font-bold tabular ${isRec ? "text-teal-700" : "text-ink"} shrink-0">
-              ${isRec ? "+" : "-"}৳${fmtNum(item.amount)}
+            <p class="text-sm font-bold tabular ${showPlus ? "text-teal-700" : "text-ink"} shrink-0">
+              ${showPlus ? "+" : "-"}৳${fmtNum(Math.abs(Number(item.amount) || 0))}
             </p>
           </div>
         `;
@@ -1178,7 +1248,7 @@ ${bodyHTML}
         usageDetailChartInstance = new Chart(ctx, {
           type: "bar",
           data: {
-            labels: rows.map(r => r.label),
+            labels: rows.map(r => r.date ? formatUpdated(r.date) : r.label),
             datasets: [{
               label: isQty ? (d.unit || "kWh") : "BDT",
               data: values,
@@ -1227,7 +1297,7 @@ ${bodyHTML}
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between mb-2">
                 <p class="text-sm font-semibold text-ink">${r.label}</p>
-                <p class="text-xs text-muted tabular">${r.date}</p>
+                <p class="text-xs text-muted tabular">${formatUpdated(r.date)}</p>
               </div>
               <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                 <div class="h-full rounded-full ${isQty ? "bg-teal-500" : "bg-[#0B1220]"}" style="width:${pct}%"></div>
@@ -1273,33 +1343,72 @@ ${bodyHTML}
       list.innerHTML = items.map(item => {
         const isRec = item._kind === "recharge";
         const isOpen = state.expandedBillId === item._uid;
-        const charges = [];
-        if (item.custom2 && typeof item.custom2 === "object") {
-          Object.values(item.custom2).forEach(f => {
-            if (f && f.name && f.value !== "" && f.value !== null && f.value !== undefined) {
-              const num = Number(f.value);
-              if (num > 0) charges.push({ name: CHARGE_LABELS[f.name] || f.name, value: num });
-            }
-          });
-        }
-
         const customMap = {};
-        if (item.custom && typeof item.custom === "object") {
-          Object.values(item.custom).forEach(f => {
+        const addFromCustom = (obj) => {
+          if (!obj || typeof obj !== "object") return;
+          Object.values(obj).forEach(f => {
             if (f && f.name && f.value !== "" && f.value !== null && f.value !== undefined) {
               customMap[f.name] = String(f.value).trim();
             }
           });
+        };
+        addFromCustom(item.custom);
+        addFromCustom(item.custom2);
+
+        const pushCharge = (arr, seen, key, rawVal) => {
+          if (!key || seen.has(key) || META_KEYS_HIDE.has(key)) return;
+          const num = Number(rawVal);
+          if (!Number.isFinite(num) || num === 0) return;
+          seen.add(key);
+          arr.push({
+            name: CHARGE_LABELS[key] || key.replace(/_/g, " "),
+            desc: CHARGE_DESC[key] || "",
+            value: num,
+            isCredit: num < 0 || key.includes("REBATE")
+          });
+        };
+
+        const charges = [];
+        const seenBill = new Set();
+        Object.entries(customMap).forEach(([k, v]) => pushCharge(charges, seenBill, k, v));
+        if (Array.isArray(item.charges)) {
+          item.charges.forEach(ch => {
+            if (ch && ch.name) pushCharge(charges, seenBill, String(ch.name).toUpperCase(), ch.amount ?? ch.value);
+          });
         }
-        const tenderSource = customMap.TNDR_SOURCE_CD || "";
-        const payId = customMap.PAY_ID || item.txnId || "";
+        // Fallback summary hint for adjustment/rebate/vat records without itemized custom fields
+        if (!isRec && !charges.length) {
+          const txt = `${item.label || ""} ${item.description || ""} ${item.descr || ""}`.toLowerCase();
+          let reason = "Billing adjustment or charge recorded by REB";
+          if (txt.includes("rebate")) reason = "Rebate / discount credit adjusted back to your meter";
+          else if (txt.includes("vat")) reason = "Government Value Added Tax on electricity";
+          else if (txt.includes("demand")) reason = "Fixed monthly charge for sanctioned load (kW)";
+          else if (txt.includes("rent")) reason = "Monthly prepaid meter rental fee";
+          else if (txt.includes("energy")) reason = "Actual electricity consumed (kWh units)";
+          else if (txt.includes("adjust")) reason = "Manual or system balance correction by REB";
+          charges.push({
+            name: item.label || "Billing Record",
+            desc: reason,
+            value: Number(item.amount) || 0,
+            isCredit: txt.includes("rebate") || (Number(item.amount) || 0) < 0
+          });
+        }
+
+        const tenderSource = customMap.TNDR_SOURCE_CD || item.tenderSource || "";
+        const payId = customMap.PAY_ID || item.payId || item.txnId || "";
         const recMeta = [];
         if (isRec) {
-          if (tenderSource) recMeta.push({ name: "Payment Method (Tender Source)", value: tenderSource, raw: true });
-          if (customMap.MODE) recMeta.push({ name: "Payment Mode", value: customMap.MODE, raw: true });
-          if (customMap.ENERGY_COST) recMeta.push({ name: "Energy Cost", value: Number(customMap.ENERGY_COST) });
-          if (customMap.VAT) recMeta.push({ name: "VAT", value: Number(customMap.VAT) });
-          if (customMap.REBATE1) recMeta.push({ name: "Rebate", value: Number(customMap.REBATE1) });
+          if (tenderSource) recMeta.push({ name: "Payment Method", desc: "Channel used to recharge this meter", value: tenderSource, raw: true });
+          if (customMap.MODE || item.mode) recMeta.push({ name: "Payment Mode", desc: "Transaction processing mode", value: customMap.MODE || item.mode, raw: true });
+          const seenRec = new Set();
+          [
+            "ENERGY_COST", "ENERGY_CHARGE", "DEMAND_CHARGE", "METERRENT", "METER_RENT",
+            "VAT", "REBATE1", "REBATE", "PAID_DEBT", "ADDITIONAL_LOAD_CHARGE",
+            "INSTALLAMT", "ADJUSTMENT", "PFC", "ESTIMATE", "SERVICE_CHARGE"
+          ].forEach(k => {
+            if (customMap[k] !== undefined) pushCharge(recMeta, seenRec, k, customMap[k]);
+          });
+          Object.entries(customMap).forEach(([k, v]) => pushCharge(recMeta, seenRec, k, v));
         }
         const allRows = isRec ? recMeta : charges;
 
@@ -1319,7 +1428,14 @@ ${bodyHTML}
                 </div>
               </div>
               <div class="flex items-center gap-2.5 shrink-0">
-                <p class="text-base font-bold tabular ${isRec ? "text-teal-700" : "text-ink"}">${isRec ? "+" : "-"}৳${fmtNum(item.amount)}</p>
+                ${(() => {
+                  const isRebateItem = !isRec && (
+                    (Number(item.amount) < 0) ||
+                    /rebate/i.test(`${item.label || ""} ${item.description || ""} ${item.descr || ""}`)
+                  );
+                  const showPlus = isRec || isRebateItem;
+                  return `<p class="text-base font-bold tabular ${showPlus ? "text-teal-700" : "text-ink"}">${showPlus ? "+" : "-"}৳${fmtNum(Math.abs(Number(item.amount) || 0))}</p>`;
+                })()}
                 <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}"></i>
               </div>
             </button>
@@ -1328,9 +1444,12 @@ ${bodyHTML}
               <div>
                 <div class="px-5 pb-5 pt-2 border-t border-line bg-slate-50/60 space-y-2">
                   ${allRows.length ? allRows.map(c => `
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="text-muted">${c.name}</span>
-                      <span class="font-semibold text-ink tabular">${c.raw ? c.value : `৳${fmtNum(c.value)}`}</span>
+                    <div class="flex items-start justify-between gap-3 text-xs">
+                      <div class="min-w-0">
+                        <p class="font-medium text-ink">${c.name}</p>
+                        ${c.desc ? `<p class="text-[11px] text-muted leading-snug mt-0.5">${c.desc}</p>` : ""}
+                      </div>
+                      <span class="font-semibold tabular shrink-0 ${c.isCredit ? "text-teal-700" : "text-ink"}">${c.raw ? c.value : `${c.isCredit ? "+" : ""}৳${fmtNum(Math.abs(c.value))}`}</span>
                     </div>
                   `).join("") : `<p class="text-xs text-muted">No itemized charge breakdown provided.</p>`}
                   <div class="pt-2 mt-2 border-t border-line/80 flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-500">
